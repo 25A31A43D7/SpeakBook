@@ -33,6 +33,19 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+async function parseJsonSafely<T>(res: Response): Promise<T> {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new Error(
+      raw && raw.length < 180
+        ? raw
+        : `Server returned an unexpected response (HTTP ${res.status}).`
+    );
+  }
+}
+
 export default function App() {
   const [ledger, setLedger] = useState<LedgerStateResponse | null>(null);
   const [isLoadingLedger, setIsLoadingLedger] = useState(true);
@@ -106,9 +119,11 @@ export default function App() {
   const fetchLedger = useCallback(async () => {
     try {
       const res = await fetch("/api/ledger");
-      const data = await res.json();
+      const data = await parseJsonSafely<
+        LedgerStateResponse & { error?: string }
+      >(res);
       if (!res.ok) throw new Error(data.error || "Failed to load ledger.");
-      setLedger(data as LedgerStateResponse);
+      setLedger(data);
     } catch (err) {
       setLastError(
         err instanceof Error ? err.message : "Could not load shop ledger."
@@ -288,13 +303,16 @@ export default function App() {
             pendingDraft,
           }),
         });
-        const data = await res.json();
+        const data = await parseJsonSafely<
+          VoiceInterpretResponse & {
+            ledger?: LedgerStateResponse;
+            error?: string;
+          }
+        >(res);
         if (!res.ok) {
           throw new Error(data.error || "Could not process voice command.");
         }
-        handleInterpretResponse(
-          data as VoiceInterpretResponse & { ledger?: LedgerStateResponse }
-        );
+        handleInterpretResponse(data);
       } catch (err) {
         setLastError(
           err instanceof Error ? err.message : "Voice processing failed."
@@ -481,9 +499,12 @@ export default function App() {
           durationMs,
         }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely<{
+        ledger: LedgerStateResponse;
+        error?: string;
+      }>(res);
       if (!res.ok) throw new Error(data.error || "Failed to save entry.");
-      setLedger(data.ledger as LedgerStateResponse);
+      setLedger(data.ledger);
       showToast(
         `Saved ${pendingDraft.customerName} · ₹${pendingDraft.amount.toLocaleString("en-IN")}`
       );
@@ -500,9 +521,12 @@ export default function App() {
       const res = await fetch(`/api/entries/${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      const data = await res.json();
+      const data = await parseJsonSafely<{
+        ledger: LedgerStateResponse;
+        error?: string;
+      }>(res);
       if (!res.ok) throw new Error(data.error || "Failed to delete entry.");
-      setLedger(data.ledger as LedgerStateResponse);
+      setLedger(data.ledger);
       showToast("Entry removed");
     } catch (err) {
       setLastError(
@@ -523,9 +547,12 @@ export default function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(entry),
     });
-    const data = await res.json();
+    const data = await parseJsonSafely<{
+      ledger: LedgerStateResponse;
+      error?: string;
+    }>(res);
     if (!res.ok) throw new Error(data.error || "Failed to save entry.");
-    setLedger(data.ledger as LedgerStateResponse);
+    setLedger(data.ledger);
     showToast(
       `Saved ${entry.customerName} · ₹${entry.amount.toLocaleString("en-IN")}`
     );
@@ -540,9 +567,12 @@ export default function App() {
         body: JSON.stringify({ phone }),
       }
     );
-    const data = await res.json();
+    const data = await parseJsonSafely<{
+      ledger: LedgerStateResponse;
+      error?: string;
+    }>(res);
     if (!res.ok) throw new Error(data.error || "Failed to save phone number.");
-    setLedger(data.ledger as LedgerStateResponse);
+    setLedger(data.ledger);
     setReminderModal((prev) =>
       prev.isOpen && prev.customerName === customerName
         ? { ...prev, phone }
@@ -584,7 +614,14 @@ export default function App() {
           language: targetLang,
         }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely<{
+        customerName: string;
+        phone?: string;
+        balanceOwed: number;
+        language: Exclude<LanguageCode, "auto">;
+        message: string;
+        error?: string;
+      }>(res);
       if (!res.ok) throw new Error(data.error || "Failed to draft reminder.");
       setReminderModal({
         isOpen: true,
@@ -615,17 +652,23 @@ export default function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ shopName }),
     });
-    const data = await res.json();
+    const data = await parseJsonSafely<{
+      ledger: LedgerStateResponse;
+      error?: string;
+    }>(res);
     if (!res.ok) throw new Error(data.error || "Could not update shop name.");
-    setLedger(data.ledger as LedgerStateResponse);
+    setLedger(data.ledger);
     showToast("Shop name updated");
   };
 
   const handleResetDemo = async () => {
     const res = await fetch("/api/ledger/reset", { method: "POST" });
-    const data = await res.json();
+    const data = await parseJsonSafely<{
+      ledger: LedgerStateResponse;
+      error?: string;
+    }>(res);
     if (!res.ok) throw new Error(data.error || "Could not reset ledger.");
-    setLedger(data.ledger as LedgerStateResponse);
+    setLedger(data.ledger);
     setPendingDraft(null);
     setVoiceAnswer(null);
     showToast("Demo ledger restored");

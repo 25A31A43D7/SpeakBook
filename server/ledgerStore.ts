@@ -1,4 +1,5 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import type {
   CustomerProfile,
@@ -17,7 +18,14 @@ interface LedgerDatabase {
   entries: LedgerEntry[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), "data");
+function resolveDataDir(): string {
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "speakbook-data");
+  }
+  return path.resolve(process.cwd(), "data");
+}
+
+const DATA_DIR = resolveDataDir();
 const DB_PATH = path.join(DATA_DIR, "ledger.json");
 
 function hoursAgoIso(hoursAgo: number): string {
