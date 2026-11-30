@@ -1,0 +1,10 @@
+{
+  "name": "SpeakBook",
+  "description": "Voice-first multilingual shopkeeper khata and credit ledger for small businesses.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
